@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Information Gain — Step by Step</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,400;0,600;0,700;1,300;1,600&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap');
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:      #0b0c10;
+  --bg2:     #111318;
+  --bg3:     #181a21;
+  --border:  rgba(255,255,255,0.07);
+  --border2: rgba(255,255,255,0.13);
+  --text:    #e4e2f0;
+  --muted:   #7a7a9a;
+  --dim:     #3e3e52;
+
+  --yes:     #3ecf8e;
+  --yes-bg:  rgba(62,207,142,0.10);
+  --yes-bdr: rgba(62,207,142,0.28);
+
+  --no:      #f06b6b;
+  --no-bg:   rgba(240,107,107,0.10);
+  --no-bdr:  rgba(240,107,107,0.28);
+
+  --gold:    #e8b84b;
+  --gold-bg: rgba(232,184,75,0.10);
+  --gold-bdr:rgba(232,184,75,0.28);
+
+  --blue:    #5b9cf6;
+  --blue-bg: rgba(91,156,246,0.10);
+  --blue-bdr:rgba(91,156,246,0.28);
+
+  --purple:  #a78bfa;
+  --teal:    #2dd4bf;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+/* ── GRID BACKGROUND ── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.018) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.018) 1px, transparent 1px);
+  background-size: 48px 48px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ── HEADER ── */
+header {
+  position: relative;
+  z-index: 1;
+  padding: 3.5rem 2rem 2rem;
+  max-width: 860px;
+  margin: 0 auto;
+  border-bottom: 1px solid var(--border);
+}
+
+.chip {
+  display: inline-block;
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--gold);
+  border: 1px solid var(--gold-bdr);
+  background: var(--gold-bg);
+  padding: 4px 12px;
+  border-radius: 20px;
+  margin-bottom: 16px;
+}
+
+h1 {
+  font-family: 'Fraunces', serif;
+  font-size: clamp(2.4rem, 6vw, 4rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  margin-bottom: 12px;
+}
+
+h1 em {
+  font-style: italic;
+  font-weight: 300;
+  color: var(--gold);
+}
+
+.subtitle {
+  font-size: 15px;
+  color: var(--muted);
+  max-width: 520px;
+  line-height: 1.7;
+}
+
+/* ── MAIN ── */
+main {
+  position: relative;
+  z-index: 1;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 2rem;
+}
+
+/* ── STEP PILLS ── */
+.step-rail {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 1.5rem;
+  padding: 12px 14px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.step-pill {
+  padding: 5px 14px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  transition: all .22s;
+  font-family: 'DM Sans', sans-serif;
+  letter-spacing: .02em;
+}
+
+.step-pill:hover { color: var(--text); border-color: var(--border2); }
+.step-pill.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+.step-pill.done   { background: var(--yes-bg); color: var(--yes); border-color: var(--yes-bdr); }
+
+/* ── CONTENT CARD ── */
+.content-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 28px;
+  min-height: 420px;
+  margin-bottom: 1.2rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.content-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  border-radius: 18px 18px 0 0;
+  background: linear-gradient(to right, var(--gold), var(--blue));
+}
+
+/* ── STEP HEADER ── */
+.step-header { margin-bottom: 1.2rem; }
+
+.step-num {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: .18em;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.step-title {
+  font-family: 'Fraunces', serif;
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1.15;
+  margin-bottom: 8px;
+}
+
+.step-desc {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.7;
+  max-width: 600px;
+}
+
+/* ── FORMULA BOX ── */
+.formula {
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  border-radius: 12px;
+  padding: 16px 20px;
+  font-family: 'DM Mono', monospace;
+  font-size: 14px;
+  line-height: 2.2;
+  margin: 1rem 0;
+  position: relative;
+}
+
+.formula::before {
+  content: 'FORMULA';
+  position: absolute;
+  top: -9px; left: 14px;
+  font-size: 9px;
+  letter-spacing: .16em;
+  background: var(--bg3);
+  padding: 0 6px;
+  color: var(--muted);
+  font-family: 'DM Sans', sans-serif;
+}
+
+.hl-gold   { color: var(--gold);   font-weight: 500; }
+.hl-green  { color: var(--yes);    font-weight: 500; }
+.hl-blue   { color: var(--blue);   font-weight: 500; }
+.hl-red    { color: var(--no);     font-weight: 500; }
+.hl-purple { color: var(--purple); font-weight: 500; }
+.hl-teal   { color: var(--teal);   font-weight: 500; }
+
+/* ── DATA TABLE ── */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin: 1rem 0;
+}
+
+th {
+  padding: 10px 14px;
+  text-align: left;
+  font-size: 10px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  font-weight: 500;
+}
+
+td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+}
+
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: rgba(255,255,255,0.02); }
+
+/* ── DOT ── */
+.dot {
+  width: 15px; height: 15px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8px;
+  font-weight: 700;
+  color: #fff;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.dot.yes { background: var(--yes); }
+.dot.no  { background: var(--no); }
+
+.dot-row { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+
+/* ── STAT CARDS ── */
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 1rem 0;
+}
+
+.stat-card {
+  border-radius: 12px;
+  padding: 14px;
+  text-align: center;
+}
+
+.stat-card .sc-label {
+  font-size: 10px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+  font-weight: 500;
+}
+
+.stat-card .sc-val {
+  font-family: 'DM Mono', monospace;
+  font-size: 26px;
+  font-weight: 500;
+}
+
+/* ── CALC ROWS ── */
+.calc-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--bg3);
+  border-radius: 8px;
+  font-family: 'DM Mono', monospace;
+  font-size: 13px;
+  margin-bottom: 6px;
+  opacity: 0;
+  transform: translateX(-8px);
+  transition: opacity .35s ease, transform .35s ease;
+}
+
+.calc-row.visible {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.calc-row .eq { color: var(--dim); margin: 0 2px; }
+.calc-row .result { margin-left: auto; font-weight: 500; padding: 2px 8px; border-radius: 5px; }
+
+/* ── BAR ── */
+.bar-wrap { margin: 8px 0; }
+.bar-label { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+.bar-track { height: 8px; background: rgba(255,255,255,0.06); border-radius: 4px; overflow: hidden; }
+.bar-fill  { height: 100%; border-radius: 4px; width: 0; transition: width .8s cubic-bezier(.4,0,.2,1); }
+
+/* ── GROUP CARDS ── */
+.group-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 1rem 0;
+}
+
+.group-card {
+  border-radius: 12px;
+  padding: 14px;
+  border: 1px solid transparent;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity .4s ease, transform .4s ease;
+}
+
+.group-card.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.group-card .gc-name {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+.group-card .gc-stats {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.8;
+  margin-top: 8px;
+}
+
+/* ── ALGORITHM STEPS ── */
+.algo-step {
+  display: flex;
+  gap: 14px;
+  padding: 14px;
+  background: var(--bg3);
+  border-radius: 10px;
+  margin-bottom: 8px;
+  opacity: 0;
+  transform: translateX(-12px);
+  transition: opacity .35s ease, transform .35s ease;
+}
+
+.algo-step.visible { opacity: 1; transform: translateX(0); }
+
+.algo-num {
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700;
+  flex-shrink: 0;
+}
+
+.algo-step .a-title { font-size: 13px; font-weight: 500; margin-bottom: 3px; }
+.algo-step .a-desc  { font-size: 12px; color: var(--muted); line-height: 1.6; }
+
+/* ── TREE SVG ── */
+.tree-wrap {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  margin: 1rem 0;
+  overflow-x: auto;
+}
+
+/* ── RESULT BOX ── */
+.result-box {
+  border-radius: 14px;
+  padding: 20px 24px;
+  margin: 1rem 0;
+  opacity: 0;
+  transform: scale(0.96);
+  transition: opacity .4s ease, transform .4s ease;
+}
+
+.result-box.visible { opacity: 1; transform: scale(1); }
+.result-box .rb-label { font-size: 10px; letter-spacing: .15em; text-transform: uppercase; font-weight: 600; margin-bottom: 8px; }
+.result-box .rb-val   { font-family: 'DM Mono', monospace; font-size: 40px; font-weight: 700; line-height: 1; }
+.result-box .rb-note  { font-size: 13px; margin-top: 8px; line-height: 1.6; }
+
+/* ── COMPARISON ROW ── */
+.compare-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 1rem 0;
+}
+
+/* ── NAV ── */
+.nav-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 1rem 0;
+}
+
+.btn {
+  padding: 10px 20px;
+  border-radius: 10px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all .18s;
+  border: 1px solid var(--border2);
+  background: var(--bg3);
+  color: var(--text);
+}
+
+.btn:hover { background: var(--bg2); }
+.btn:active { transform: scale(0.97); }
+.btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+.btn.primary:hover { opacity: .88; }
+.btn.success { background: var(--yes); border-color: var(--yes); color: #fff; }
+
+.btn:disabled { opacity: .35; cursor: not-allowed; }
+
+.step-counter {
+  margin-left: auto;
+  font-family: 'DM Mono', monospace;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ── PROGRESS BAR ── */
+.progress-track {
+  height: 3px;
+  background: var(--border);
+  border-radius: 2px;
+  margin-bottom: 1rem;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(to right, var(--gold), var(--blue));
+  border-radius: 2px;
+  transition: width .4s ease;
+}
+
+/* ── SUMMARY TABLE ── */
+.summary-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: 'DM Mono', monospace;
+  font-size: 13px;
+}
+
+.summary-table th {
+  background: var(--bg3);
+  font-size: 10px;
+  letter-spacing: .1em;
+}
+
+.summary-table td { padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.summary-table tr.winner td { background: var(--yes-bg); color: var(--yes); }
+
+/* ── FOOTER ── */
+footer {
+  position: relative;
+  z-index: 1;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 1rem 2rem 2.5rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--dim);
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ── ANIMATIONS ── */
+@keyframes fadeUp   { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+@keyframes popIn    { from{transform:scale(0.7);opacity:0} 70%{transform:scale(1.05)} to{transform:scale(1);opacity:1} }
+@keyframes glow     { 0%,100%{box-shadow:0 0 0 0 rgba(62,207,142,.3)} 50%{box-shadow:0 0 0 8px rgba(62,207,142,0)} }
+@keyframes countUp  { from{opacity:0} to{opacity:1} }
+
+.anim-fade  { animation: fadeUp .45s ease both; }
+.anim-pop   { animation: popIn  .4s ease both; }
+
+@media (max-width: 640px) {
+  .stat-row   { grid-template-columns: 1fr 1fr; }
+  .group-grid { grid-template-columns: 1fr; }
+  .compare-row{ grid-template-columns: 1fr; }
+  main { padding: 1rem; }
+  h1   { font-size: 2.2rem; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="chip">Machine Learning · Decision Trees</div>
+  <h1>Information <em>Gain</em><br>Step by Step</h1>
+  <p class="subtitle">A complete visual walkthrough of how a decision tree picks the best feature to split on — from raw data to Information Gain, every formula computed out loud.</p>
+</header>
+
+<main>
+  <!-- Progress bar -->
+  <div class="progress-track">
+    <div class="progress-fill" id="progress" style="width:11.1%"></div>
+  </div>
+
+  <!-- Step pills -->
+  <div class="step-rail" id="step-rail"></div>
+
+  <!-- Content -->
+  <div class="content-card" id="content-card"></div>
+
+  <!-- Nav -->
+  <div class="nav-bar">
+    <button class="btn" id="btn-back" onclick="go(-1)">← Back</button>
+    <button class="btn primary" id="btn-next" onclick="go(1)">Next →</button>
+    <button class="btn" onclick="goTo(0)">↺ Restart</button>
+    <span class="step-counter" id="step-counter">1 / 9</span>
+  </div>
+</main>
+
+<footer>
+  <span>Information Gain — Decision Tree Explainer</span>
+  <span style="font-family:'DM Mono',monospace;">Machine Learning · Interactive</span>
+</footer>
+
+<script>
+/* ══════════════════════════════════════
+   DATA & MATH
+══════════════════════════════════════ */
+const DATA = [
+  {outlook:'Sunny',    play:false},
+  {outlook:'Sunny',    play:false},
+  {outlook:'Overcast', play:true},
+  {outlook:'Rain',     play:true},
+  {outlook:'Rain',     play:true},
+  {outlook:'Rain',     play:false},
+];
+const N   = DATA.length;
+const YES = DATA.filter(d=>d.play).length;
+const NO  = N - YES;
+
+function H(yes, total) {
+  if (!total || yes === 0 || yes === total) return 0;
+  const p = yes/total, q = 1-p;
+  return -(p*Math.log2(p) + q*Math.log2(q));
+}
+
+const parentH = H(YES, N);
+
+const groups = ['Sunny','Overcast','Rain'].map(name => {
+  const arr  = DATA.filter(d => d.outlook === name);
+  const yes  = arr.filter(d => d.play).length;
+  const no   = arr.length - yes;
+  const h    = H(yes, arr.length);
+  const w    = arr.length / N;
+  return { name, arr, yes, no, n: arr.length, h, w, wh: w * h };
+});
+
+const weightedH = groups.reduce((s, g) => s + g.wh, 0);
+const IG        = parentH - weightedH;
+
+const GROUP_COLORS = ['#e8b84b', '#3ecf8e', '#5b9cf6'];
+const GROUP_BDRCLR = ['rgba(232,184,75,.3)', 'rgba(62,207,142,.3)', 'rgba(91,156,246,.3)'];
+const GROUP_BG     = ['rgba(232,184,75,.08)', 'rgba(62,207,142,.08)', 'rgba(91,156,246,.08)'];
+
+/* ══════════════════════════════════════
+   HELPERS
+══════════════════════════════════════ */
+function dotRow(arr, size=15) {
+  return `<div class="dot-row">${arr.map(d =>
+    `<span class="dot ${d.play?'yes':'no'}" style="width:${size}px;height:${size}px;">${d.play?'Y':'N'}</span>`
+  ).join('')}</div>`;
+}
+
+function bar(label, val, maxVal, color, note='') {
+  const pct = Math.min(100, (val/maxVal)*100).toFixed(1);
+  return `
+    <div class="bar-wrap">
+      <div class="bar-label">
+        <span style="color:var(--muted)">${label}</span>
+        <span style="color:${color};font-family:'DM Mono',monospace;font-weight:500;">${typeof val==='number'?val.toFixed(4):val} ${note}</span>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill" style="background:${color}" data-pct="${pct}"></div>
+      </div>
+    </div>`;
+}
+
+function calcRow(parts, resultText, resultColor, delay=0) {
+  return `<div class="calc-row" style="transition-delay:${delay}ms">
+    ${parts.map(p => typeof p==='object'
+      ? `<span style="color:${p.color||'var(--text)'};">${p.text}</span>`
+      : `<span class="eq">${p}</span>`
+    ).join('')}
+    <span class="result" style="background:${resultColor}22;color:${resultColor};">${resultText}</span>
+  </div>`;
+}
+
+/* ══════════════════════════════════════
+   STEPS
+══════════════════════════════════════ */
+const STEP_NAMES = [
+  'Introduction','Dataset','Parent Entropy','Split Data',
+  'Child Entropy','Weighted Entropy','Info Gain','Visual Tree','Summary'
+];
+
+const STEPS = [
+
+/* ── 0 · INTRODUCTION ── */
+() => `
+  <div class="step-header anim-fade">
+    <div class="step-num">Introduction</div>
+    <div class="step-title">What is Information Gain?</div>
+    <div class="step-desc">When a decision tree asks <em>"which feature should I split on?"</em> — Information Gain is the answer. It measures how much a split reduces uncertainty.</div>
+  </div>
+
+  <div class="formula anim-fade" style="animation-delay:.1s">
+    <span class="hl-blue">IG</span> =
+    <span class="hl-gold">Entropy(parent)</span>
+    −
+    <span class="hl-green">Σ (Nₖ/N) × Entropy(childₖ)</span>
+  </div>
+
+  <div class="anim-fade" style="animation-delay:.2s;font-size:14px;color:var(--muted);margin-bottom:1.2rem;line-height:1.8;">
+    In plain English: <em>confusion before the split</em> minus <em>confusion after the split</em> = how much we learned.
+    Higher IG → better split → pick that feature!
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:1rem;">
+    ${[
+      ['Entropy(parent)','Disorder BEFORE split','var(--gold)','var(--gold-bg)','var(--gold-bdr)'],
+      ['Weighted H(child)','Disorder AFTER split','var(--yes)','var(--yes-bg)','var(--yes-bdr)'],
+      ['Information Gain','Entropy reduced','var(--blue)','var(--blue-bg)','var(--blue-bdr)'],
+    ].map(([title,sub,c,bg,bdr],i) => `
+      <div class="anim-fade" style="animation-delay:${.3+i*.1}s;background:${bg};border:1px solid ${bdr};border-radius:12px;padding:14px;">
+        <div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:${c};font-weight:600;margin-bottom:6px;">${title}</div>
+        <div style="font-size:12px;color:var(--muted);">${sub}</div>
+      </div>`).join('')}
+  </div>`,
+
+/* ── 1 · DATASET ── */
+() => `
+  <div class="step-header anim-fade">
+    <div class="step-num">Step 0</div>
+    <div class="step-title">The Dataset</div>
+    <div class="step-desc">We have 6 training samples. Each sample records the weather outlook and whether tennis was played. Our goal: find the best feature to split on.</div>
+  </div>
+
+  <table class="anim-fade" style="animation-delay:.1s">
+    <thead><tr><th>#</th><th>Outlook</th><th>Play Tennis?</th></tr></thead>
+    <tbody>
+      ${DATA.map((d,i) => `
+        <tr>
+          <td style="color:var(--dim);font-family:'DM Mono',monospace;">${i+1}</td>
+          <td>${d.outlook}</td>
+          <td><span style="display:inline-flex;align-items:center;gap:7px;">
+            <span class="dot ${d.play?'yes':'no'}">${d.play?'Y':'N'}</span>
+            <span style="color:${d.play?'var(--yes)':'var(--no)'};font-weight:500;">${d.play?'Yes':'No'}</span>
+          </span></td>
+        </tr>`).join('')}
+    </tbody>
+  </table>
+
+  <div class="stat-row anim-fade" style="animation-delay:.2s">
+    <div class="stat-card" style="background:var(--bg3);border:1px solid var(--border);">
+      <div class="sc-label" style="color:var(--muted);">Total (N)</div>
+      <div class="sc-val">${N}</div>
+    </div>
+    <div class="stat-card" style="background:var(--yes-bg);border:1px solid var(--yes-bdr);">
+      <div class="sc-label" style="color:var(--yes);">Yes — Play</div>
+      <div class="sc-val" style="color:var(--yes);">${YES}</div>
+    </div>
+    <div class="stat-card" style="background:var(--no-bg);border:1px solid var(--no-bdr);">
+      <div class="sc-label" style="color:var(--no);">No — Skip</div>
+      <div class="sc-val" style="color:var(--no);">${NO}</div>
+    </div>
+  </div>
+
+  <div class="anim-fade" style="animation-delay:.3s;padding:12px 16px;background:var(--bg3);border-radius:10px;border-left:3px solid var(--gold);font-size:13px;color:var(--muted);">
+    Notice: it's a <strong style="color:var(--text);">perfect 50 / 50 split</strong> (3 Yes, 3 No).
+    This means our dataset is maximally confused right now — entropy will be at its highest possible value.
+  </div>`,
+
+/* ── 2 · PARENT ENTROPY ── */
+() => `
+  <div class="step-header anim-fade">
+    <div class="step-num">Step 1</div>
+    <div class="step-title">Calculate Parent Entropy</div>
+    <div class="step-desc">Before any split, measure how mixed the dataset is. Entropy = 0 means perfectly pure. Entropy = 1 means maximum confusion (50/50).</div>
+  </div>
+
+  <div class="formula anim-fade" style="animation-delay:.08s">
+    H(S) = <span class="hl-gold">−( p(Yes) × log₂ p(Yes)  +  p(No) × log₂ p(No) )</span>
+  </div>
+
+  <div class="anim-fade" style="animation-delay:.15s;margin-bottom:10px;">
+    ${dotRow(DATA, 16)}
+  </div>
+
+  ${calcRow([{text:'p(Yes)',color:'var(--yes)'},'=',{text:'3 / 6'},'='],[{text:'0.5',color:'var(--yes)'}].map(x=>x.text).join(''),'var(--yes)',0)}
+  ${calcRow([{text:'p(No)',color:'var(--no)'},'=',{text:'3 / 6'},'='],[{text:'0.5',color:'var(--no)'}].map(x=>x.text).join(''),'var(--no)',80)}
+  ${calcRow([{text:'log₂(0.5)'},'=',{text:'log₂(½)'},'='],[{text:'−1'}].map(x=>x.text).join(''),'var(--muted)',160)}
+  ${calcRow([{text:'H(S)'},'=',{text:'−(0.5×(−1) + 0.5×(−1))'},'='],[{text:'1.0000'}].map(x=>x.text).join(''),'var(--gold)',240)}
+
+  <div class="result-box" style="background:var(--gold-bg);border:1px solid var(--gold-bdr);margin-top:1rem;">
+    <div class="rb-label" style="color:var(--gold);">Parent Entropy H(S)</div>
+    ${bar('','1.0000',1,'var(--gold)','← maximum possible')}
+    <div class="rb-val" style="color:var(--gold);">${parentH.toFixed(4)}</div>
+    <div class="rb-note" style="color:var(--muted);">The dataset is perfectly mixed (3Y / 3N). We must split to reduce this disorder.</div>
+  </div>`,
+
+/* ── 3 · SPLIT DATA ── */
+() => `
+  <div class="step-header anim-fade">
+    <div class="step-num">Step 2</div>
+    <div class="step-title">Split on Outlook</div>
+    <div class="step-desc">Divide the dataset into groups based on the Outlook feature. Each value — Sunny, Overcast, Rain — creates a separate child node.</div>
+  </div>
+
+  <div class="group-grid">
+    ${groups.map((g,i) => `
+      <div class="group-card" style="background:${GROUP_BG[i]};border-color:${GROUP_BDRCLR[i]};" data-delay="${i*140}">
+        <div class="gc-name" style="color:${GROUP_COLORS[i]};">${g.name}</div>
+        ${dotRow(g.arr, 14)}
+        <div class="gc-stats">
+          Samples: <strong style="color:var(--text);">${g.n}</strong><br>
+          Yes: <strong style="color:var(--yes);">${g.yes}</strong>
+          &nbsp; No: <strong style="color:var(--no);">${g.no}</strong><br>
+          Weight: <strong style="color:${GROUP_COLORS[i]};">${g.n}/6 = ${g.w.toFixed(3)}</strong>
+        </div>
+      </div>`).join('')}
+  </div>
+
+  <div class="anim-fade" style="animation-delay:.5s;padding:14px 16px;background:var(--bg3);border-radius:12px;border-left:3px solid var(--blue);font-size:13px;color:var(--muted);line-height:1.8;">
+    <strong style="color:var(--text);">Sunny:</strong> Only No's → looks pure (H = 0)<br>
+    <strong style="color:var(--text);">Overcast:</strong> Only Yes → definitely pure (H = 0)<br>
+    <strong style="color:var(--text);">Rain:</strong> Mixed (2Y, 1N) → some disorder remains → needs calculation
+  </div>`,
+
+/* ── 4 · CHILD ENTROPY ── */
+() => `
+  <div class="step-header anim-fade">
+    <div class="step-num">Step 3</div>
+    <div class="step-title">Calculate Each Child's Entropy</div>
+    <div class="step-desc">Apply the same entropy formula to each group. Pure groups score 0. Mixed groups score between 0 and 1.</div>
+  </div>
+
+  ${groups.map((g,i) => {
+    const col = GROUP_COLORS[i];
+    let calcHtml = '';
+    if (g.yes===0 || g.no===0) {
+      calcHtml = calcRow(
+        [{text:`${g.name}: p = 1.0 → log₂(1) = 0`,color:col}],
+        'H = 0.0000', col, i*200
+      ) + `<div style="font-size:11px;color:var(--yes);margin-bottom:8px;animation-delay:${i*200+80}ms;" class="calc-row visible">✓ Pure node — no uncertainty at all</div>`;
+    } else {
+      const py=(g.yes/g.n).toFixed(4), pn=(g.no/g.n).toFixed(4);
+      const t1=(-(g.yes/g.n)*Math.log2(g.yes/g.n)).toFixed(4);
+      const t2=(-(g.no/g.n)*Math.log2(g.no/g.n)).toFixed(4);
+      calcHtml =
+        calcRow([{text:`p(Yes)`,color:'var(--yes)'},'=',{text:`${g.yes}/${g.n}`},'='],[py].join(''),  'var(--yes)', i*120) +
+        calcRow([{text:`p(No)`, color:'var(--no)'},'=',{text:`${g.no}/${g.n}`},'='], [pn].join(''),  'var(--no)',  i*120+60) +
+        calcRow([{text:`−${py}×log₂(${py})`},'='],[t1].join(''), 'var(--muted)', i*120+120) +
+        calcRow([{text:`−${pn}×log₂(${pn})`},'='],[t2].join(''), 'var(--muted)', i*120+180) +
+        calcRow([{text:`H(${g.name})`,color:col},'=',{text:`${t1} + ${t2}`},'='],[g.h.toFixed(4)].join(''), col, i*120+240);
+    }
+    return `
+      <div style="border:1px solid ${GROUP_BDRCLR[i]};border-radius:12px;padding:14px;margin-bottom:10px;border-top:3px solid ${col};">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span style="font-size:13px;font-weight:600;color:${col};">${g.name} (${g.n} samples)</span>
+          ${dotRow(g.arr, 13)}
+        </div>
+        ${calcHtml}
+        <div class="bar-wrap" style="margin-top:6px;">
+          <div class="bar-track">
+            <div class="bar-fill" style="background:${col}" data-pct="${(g.h*100).toFixed(1)}"></div>
+          </div>
+          <div style="font-family:'DM Mono',monospace;font-size:12px;color:${col};margin-top:4px;">H(${g.name}) = ${g.h.toFixed(4)}</div>
+        </div>
+      </div>`;
+  }).join('')}`,
+
+/* ── 5 · WEIGHTED ENTROPY ── */
+() => `
+  <div class="step-header anim-fade">
+    <div class="step-num">Step 4</div>
+    <div class="step-title">Weighted Child Entropy</div>
+    <div class="step-desc">Larger groups should matter more. We weight each child's entropy by its proportion of the total samples, then sum them all up.</div>
+  </div>
+
+  <div class="formula anim-fade" style="animation-delay:.08s">
+    <span class="hl-green">Weighted H</span> =
+    <span class="hl-blue">Σ</span>
+    <span class="hl-gold">(Nₖ / N)</span> ×
+    <span class="hl-purple">H(childₖ)</span>
+  </div>
+
+  <div style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:1rem 0 8px;font-weight:500;">Per-group contribution</div>
+
+  ${groups.map((g,i) => {
+    const col = GROUP_COLORS[i];
+    return calcRow(
+      [{text:g.name, color:col},{text:`  (${g.n}/6)`},{text:` × H = ${g.h.toFixed(4)}`},'='],
+      g.wh.toFixed(4), col, i*140
+    );
+  }).join('')}
+
+  <div style="height:1px;background:var(--border2);margin:12px 0;"></div>
+
+  ${calcRow(
+    [{text:'Total Weighted H'},{text:` = ${groups.map(g=>g.wh.toFixed(4)).join(' + ')}`},'='],
+    weightedH.toFixed(4), 'var(--yes)', 500
+  )}
+
+  <div style="margin-top:1rem;">
+    <div style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;font-weight:500;">Weight breakdown</div>
+    ${groups.map((g,i) => bar(
+      `${g.name} &nbsp;<span style="color:var(--dim);font-family:'DM Mono',monospace;">(${g.n}/6 × ${g.h.toFixed(3)})</span>`,
+      g.wh, 1, GROUP_COLORS[i]
+    )).join('')}
+    <div style="margin-top:8px;padding:10px 14px;background:var(--yes-bg);border:1px solid var(--yes-bdr);border-radius:8px;display:flex;justify-content:space-between;">
+      <span style="font-size:13px;font-weight:500;">Total Weighted Entropy</span>
+      <span style="font-family:'DM Mono',monospace;color:var(--yes);font-weight:700;">${weightedH.toFixed(4)}</span>
+    </div>
+  </div>`,
+
+/* ── 6 · INFORMATION GAIN ── */
+() => `
+  <div class="step-header anim-fade">
+    <div class="step-num">Step 5</div>
+    <div class="step-title">Calculate Information Gain!</div>
+    <div class="step-desc">The final step. Subtract the weighted child entropy from the parent entropy. The difference is how much uncertainty this split eliminated.</div>
+  </div>
+
+  <div class="formula anim-fade" style="animation-delay:.08s;font-size:15px;">
+    <span class="hl-blue">IG</span> =
+    <span class="hl-gold">H(parent)</span> −
+    <span class="hl-green">Weighted H(children)</span>
+  </div>
+
+  ${calcRow([{text:'IG',color:'var(--blue)'},'=',{text:'H(parent)',color:'var(--gold)'},'−',{text:'Weighted H',color:'var(--yes)'},'='],[`${parentH.toFixed(4)} − ${weightedH.toFixed(4)}`].join(''),'var(--blue)',80)}
+  ${calcRow([{text:'IG',color:'var(--blue)'},'='],[IG.toFixed(4)].join(''),'var(--yes)',220)}
+
+  <div class="compare-row" style="margin-top:1rem;">
+    <div style="background:var(--gold-bg);border:1px solid var(--gold-bdr);border-radius:14px;padding:16px;text-align:center;" class="anim-fade" style="animation-delay:.3s">
+      <div style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);font-weight:600;margin-bottom:6px;">Before split</div>
+      <div style="font-family:'DM Mono',monospace;font-size:30px;font-weight:700;color:var(--gold);">${parentH.toFixed(3)}</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;">Parent entropy</div>
+      <div class="bar-track" style="margin-top:8px;">
+        <div class="bar-fill" style="background:var(--gold);" data-pct="100"></div>
+      </div>
+    </div>
+    <div style="background:var(--yes-bg);border:1px solid var(--yes-bdr);border-radius:14px;padding:16px;text-align:center;" class="anim-fade" style="animation-delay:.4s">
+      <div style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--yes);font-weight:600;margin-bottom:6px;">After split</div>
+      <div style="font-family:'DM Mono',monospace;font-size:30px;font-weight:700;color:var(--yes);">${weightedH.toFixed(3)}</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;">Weighted child entropy</div>
+      <div class="bar-track" style="margin-top:8px;">
+        <div class="bar-fill" style="background:var(--yes);" data-pct="${(weightedH/parentH*100).toFixed(1)}"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="result-box" style="background:rgba(62,207,142,0.12);border:1px solid rgba(62,207,142,0.35);animation:glow 2s ease-in-out infinite;">
+    <div class="rb-label" style="color:var(--yes);">Information Gain — Outlook Feature</div>
+    <div class="rb-val" style="color:var(--yes);">${IG.toFixed(4)}</div>
+    ${bar('', IG, 1.0, 'var(--yes)', '')}
+    <div class="rb-note" style="color:var(--muted);">
+      Parent entropy dropped from <strong style="color:var(--gold);">${parentH.toFixed(3)}</strong> to
+      <strong style="color:var(--yes);">${weightedH.toFixed(3)}</strong> —
+      a <strong style="color:var(--text);">${(IG/parentH*100).toFixed(0)}%</strong> reduction in uncertainty.
+      The tree will use Outlook as the root split.
+    </div>
+  </div>`,
+
+/* ── 7 · VISUAL TREE ── */
+() => `
+  <div class="step-header anim-fade">
+    <div class="step-num">Step 6</div>
+    <div class="step-title">The Resulting Tree</div>
+    <div class="step-desc">After splitting on Outlook, two branches become pure leaves immediately. Rain still has some disorder and will be split further in the next iteration.</div>
+  </div>
+
+  <div class="tree-wrap anim-fade" style="animation-delay:.1s">
+    <svg viewBox="0 0 620 310" width="100%" style="overflow:visible;display:block;">
+      <defs>
+        <marker id="arw" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M2 1L8 5L2 9" fill="none" stroke="#3e3e52" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </marker>
+      </defs>
+
+      <!-- Root -->
+      <rect x="195" y="10" width="230" height="62" rx="12" fill="rgba(232,184,75,.1)" stroke="rgba(232,184,75,.5)" stroke-width="1.5"/>
+      <text x="310" y="34" text-anchor="middle" font-family="'Fraunces',serif" font-size="14" font-weight="600" fill="#e8b84b">Root Node</text>
+      <text x="310" y="52" text-anchor="middle" font-family="'DM Mono',monospace" font-size="11" fill="#7a7a9a">6 samples · H = 1.000</text>
+
+      <!-- Edges -->
+      <path d="M255 72 L105 178" fill="none" stroke="#3e3e52" stroke-width="1.2" marker-end="url(#arw)"/>
+      <text x="162" y="130" text-anchor="middle" font-size="10" fill="#e8b84b" font-family="'DM Mono',monospace">Sunny</text>
+
+      <path d="M310 72 L310 176" fill="none" stroke="#3e3e52" stroke-width="1.2" marker-end="url(#arw)"/>
+      <text x="330" y="130" text-anchor="middle" font-size="10" fill="#3ecf8e" font-family="'DM Mono',monospace">Overcast</text>
+
+      <path d="M365 72 L515 178" fill="none" stroke="#3e3e52" stroke-width="1.2" marker-end="url(#arw)"/>
+      <text x="458" y="130" text-anchor="middle" font-size="10" fill="#5b9cf6" font-family="'DM Mono',monospace">Rain</text>
+
+      <!-- Sunny child -->
+      <rect x="30" y="178" width="150" height="72" rx="10" fill="rgba(240,107,107,.1)" stroke="rgba(240,107,107,.5)" stroke-width="1.5"/>
+      <text x="105" y="200" text-anchor="middle" font-size="12" font-weight="600" fill="#f06b6b" font-family="'Fraunces',serif">Sunny</text>
+      <text x="105" y="218" text-anchor="middle" font-size="10" fill="#7a7a9a" font-family="'DM Mono',monospace">2 samples · H = 0</text>
+      <text x="105" y="236" text-anchor="middle" font-size="11" fill="#f06b6b" font-family="'DM Mono',monospace">● ● → All NO</text>
+      <text x="105" y="252" text-anchor="middle" font-size="10" font-weight="600" fill="#f06b6b" font-family="'DM Sans',sans-serif">PURE LEAF ✓</text>
+
+      <!-- Overcast child -->
+      <rect x="235" y="178" width="150" height="72" rx="10" fill="rgba(62,207,142,.12)" stroke="rgba(62,207,142,.55)" stroke-width="2"/>
+      <text x="310" y="200" text-anchor="middle" font-size="12" font-weight="600" fill="#3ecf8e" font-family="'Fraunces',serif">Overcast</text>
+      <text x="310" y="218" text-anchor="middle" font-size="10" fill="#7a7a9a" font-family="'DM Mono',monospace">1 sample · H = 0</text>
+      <text x="310" y="236" text-anchor="middle" font-size="11" fill="#3ecf8e" font-family="'DM Mono',monospace">● → YES</text>
+      <text x="310" y="252" text-anchor="middle" font-size="10" font-weight="600" fill="#3ecf8e" font-family="'DM Sans',sans-serif">PURE LEAF ✓</text>
+
+      <!-- Rain child -->
+      <rect x="440" y="178" width="150" height="72" rx="10" fill="rgba(91,156,246,.1)" stroke="rgba(91,156,246,.45)" stroke-width="1.5"/>
+      <text x="515" y="200" text-anchor="middle" font-size="12" font-weight="600" fill="#5b9cf6" font-family="'Fraunces',serif">Rain</text>
+      <text x="515" y="218" text-anchor="middle" font-size="10" fill="#7a7a9a" font-family="'DM Mono',monospace">3 samples · H = 0.918</text>
+      <text x="515" y="236" text-anchor="middle" font-size="11" fill="#5b9cf6" font-family="'DM Mono',monospace">● ● ○ → mixed</text>
+      <text x="515" y="252" text-anchor="middle" font-size="10" fill="#5b9cf6" font-family="'DM Sans',sans-serif">split further →</text>
+
+      <!-- IG badge -->
+      <rect x="190" y="268" width="240" height="32" rx="8" fill="rgba(62,207,142,.12)" stroke="rgba(62,207,142,.4)" stroke-width="1"/>
+      <text x="310" y="288" text-anchor="middle" font-family="'DM Mono',monospace" font-size="12" font-weight="600" fill="#3ecf8e">
+        IG(Outlook) = ${IG.toFixed(4)}
+      </text>
+    </svg>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:.8rem;font-size:12px;" class="anim-fade" style="animation-delay:.4s">
+    ${groups.map((g,i) => `
+      <div style="background:${GROUP_BG[i]};border-radius:10px;padding:10px;text-align:center;border:1px solid ${GROUP_BDRCLR[i]};">
+        <div style="color:${GROUP_COLORS[i]};font-weight:600;margin-bottom:3px;">${g.name}</div>
+        <div style="font-family:'DM Mono',monospace;font-size:18px;font-weight:700;color:${g.h===0?'var(--yes)':GROUP_COLORS[i]};">${g.h.toFixed(3)}</div>
+        <div style="color:var(--muted);font-size:11px;">${g.h===0?'Pure ✓':'entropy'}</div>
+      </div>`).join('')}
+  </div>`,
+
+/* ── 8 · SUMMARY ── */
+() => `
+  <div class="step-header anim-fade">
+    <div class="step-num">Summary</div>
+    <div class="step-title">Everything in One Place</div>
+    <div class="step-desc">The full calculation recap — from parent entropy all the way to Information Gain. This is exactly what the algorithm computes for every feature before choosing which one to split on.</div>
+  </div>
+
+  <table class="summary-table anim-fade" style="animation-delay:.1s">
+    <thead>
+      <tr>
+        <th>Step</th><th>What</th><th>Formula</th><th>Result</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td style="color:var(--muted);">1</td>
+        <td>Parent entropy</td>
+        <td style="color:var(--gold);">−Σ p·log₂p</td>
+        <td style="color:var(--gold);font-weight:600;">${parentH.toFixed(4)}</td>
+      </tr>
+      ${groups.map((g,i) => `
+        <tr>
+          <td style="color:var(--muted);">2${['a','b','c'][i]}</td>
+          <td>H(${g.name})</td>
+          <td style="color:${GROUP_COLORS[i]};">${g.yes===0||g.no===0?'Pure → 0':'-Σ p·log₂p'}</td>
+          <td style="color:${GROUP_COLORS[i]};font-weight:600;">${g.h.toFixed(4)}</td>
+        </tr>`).join('')}
+      <tr>
+        <td style="color:var(--muted);">3</td>
+        <td>Weighted child entropy</td>
+        <td style="color:var(--yes);">Σ (Nₖ/N)·H(childₖ)</td>
+        <td style="color:var(--yes);font-weight:600;">${weightedH.toFixed(4)}</td>
+      </tr>
+      <tr class="winner">
+        <td>4</td>
+        <td><strong>Information Gain</strong></td>
+        <td><strong>H(parent) − Weighted H</strong></td>
+        <td><strong>${IG.toFixed(4)}</strong></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:1rem;" class="anim-fade" style="animation-delay:.3s">
+    <div style="background:var(--yes-bg);border:1px solid var(--yes-bdr);border-radius:14px;padding:16px;">
+      <div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--yes);font-weight:600;margin-bottom:8px;">Key Takeaway</div>
+      <div style="font-size:13px;color:var(--muted);line-height:1.8;">
+        Entropy: <strong style="color:var(--text);">${parentH.toFixed(3)} → ${weightedH.toFixed(3)}</strong><br>
+        Reduction: <strong style="color:var(--yes);">${(IG/parentH*100).toFixed(0)}%</strong> uncertainty removed<br>
+        IG = <strong style="color:var(--yes);">${IG.toFixed(4)}</strong>
+      </div>
+    </div>
+    <div style="background:var(--bg3);border:1px solid var(--border);border-radius:14px;padding:16px;">
+      <div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:8px;">In Real Trees</div>
+      <div style="font-size:13px;color:var(--muted);line-height:1.8;">
+        Repeat for every feature<br>
+        Compare all IG scores<br>
+        Highest IG wins the split<br>
+        Recurse until H = 0
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top:1rem;padding:14px 18px;background:var(--gold-bg);border:1px solid var(--gold-bdr);border-radius:12px;font-size:13px;color:var(--muted);line-height:1.8;" class="anim-fade" style="animation-delay:.5s">
+    The algorithm runs <em>this exact loop</em> for every remaining feature at every node.
+    The feature with the <strong style="color:var(--gold);">highest Information Gain</strong> becomes the split point.
+    This continues recursively until all leaves are pure (entropy = 0) or a stopping condition is met.
+  </div>
+  `
+];
+
+/* ══════════════════════════════════════
+   RENDER ENGINE
+══════════════════════════════════════ */
+let cur = 0;
+
+function animateBars() {
+  setTimeout(() => {
+    document.querySelectorAll('.bar-fill[data-pct]').forEach(el => {
+      const pct = el.getAttribute('data-pct');
+      el.style.width = pct + '%';
+    });
+  }, 200);
+}
+
+function animateCalcRows() {
+  let i = 0;
+  document.querySelectorAll('.calc-row').forEach(el => {
+    const delay = parseInt(el.style.transitionDelay) || i * 100;
+    setTimeout(() => el.classList.add('visible'), delay + 200);
+    i++;
+  });
+}
+
+function animateGroupCards() {
+  document.querySelectorAll('.group-card[data-delay]').forEach(el => {
+    const d = parseInt(el.getAttribute('data-delay'));
+    setTimeout(() => el.classList.add('visible'), d + 200);
+  });
+}
+
+function animateAlgoSteps() {
+  document.querySelectorAll('.algo-step').forEach((el, i) => {
+    setTimeout(() => el.classList.add('visible'), i * 100 + 200);
+  });
+}
+
+function animateResultBox() {
+  setTimeout(() => {
+    document.querySelectorAll('.result-box').forEach(el => el.classList.add('visible'));
+  }, 450);
+}
+
+function renderPills() {
+  document.getElementById('step-rail').innerHTML = STEP_NAMES.map((n, i) => `
+    <div class="step-pill ${i === cur ? 'active' : i < cur ? 'done' : ''}" onclick="goTo(${i})">
+      ${i < cur ? '✓ ' : ''}${n}
+    </div>`).join('');
+}
+
+function render() {
+  const card = document.getElementById('content-card');
+  card.style.opacity = '0';
+  card.style.transform = 'translateY(6px)';
+  card.style.transition = 'opacity .25s ease, transform .25s ease';
+
+  setTimeout(() => {
+    card.innerHTML = STEPS[cur]();
+    card.style.opacity = '1';
+    card.style.transform = 'translateY(0)';
+
+    animateBars();
+    animateCalcRows();
+    animateGroupCards();
+    animateAlgoSteps();
+    animateResultBox();
+
+    document.getElementById('step-counter').textContent = `${cur + 1} / ${STEPS.length}`;
+    document.getElementById('progress').style.width = `${((cur + 1) / STEPS.length) * 100}%`;
+
+    const nb = document.getElementById('btn-next');
+    nb.textContent = cur === STEPS.length - 1 ? '✓ Complete' : 'Next →';
+    nb.className = cur === STEPS.length - 1 ? 'btn success' : 'btn primary';
+
+    document.getElementById('btn-back').disabled = cur === 0;
+
+    renderPills();
+  }, 150);
+}
+
+function go(dir) {
+  const n = cur + dir;
+  if (n >= 0 && n < STEPS.length) { cur = n; render(); }
+}
+
+function goTo(i) { cur = i; render(); }
+
+render();
+</script>
+</body>
+</html>
